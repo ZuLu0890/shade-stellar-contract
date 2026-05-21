@@ -479,6 +479,11 @@ impl ShadeTrait for Shade {
         crate::components::event::purchase_ticket(&env, &event_id, &buyer);
     }
 
+    fn cancel_event(env: Env, merchant: Address, event_id: u64) {
+        pausable_component::assert_not_paused(&env);
+        crate::components::event::cancel_event(&env, &merchant, &event_id);
+    }
+
     fn get_event(env: Env, event_id: u64) -> crate::types::Event {
         crate::components::event::get_event(&env, &event_id)
     }

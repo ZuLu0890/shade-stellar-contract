@@ -1,6 +1,6 @@
-use crate::components::{core, merchant};
 use crate::errors::ContractError;
-use crate::types::{DataKey, Event, Merchant};
+use crate::events;
+use crate::types::{DataKey, Event, EventStatus, Merchant};
 use soroban_sdk::{panic_with_error, Address, Env, String};
 
 pub fn create_event(
@@ -40,6 +40,7 @@ pub fn create_event(
         capacity: *capacity,
         sold: 0,
         date: env.ledger().timestamp(),
+        status: EventStatus::Active,
     };
 
     env.storage().persistent().set(&DataKey::Event(id), &event);
@@ -55,7 +56,11 @@ pub fn purchase_ticket(env: &Env, event_id: &u64, buyer: &Address) {
         .storage()
         .persistent()
         .get(&DataKey::Event(*event_id))
-        .unwrap_or_else(|| panic_with_error!(env, ContractError::InvoiceNotFound)); // Using InvoiceNotFound as a generic "Not Found" for now
+        .unwrap_or_else(|| panic_with_error!(env, ContractError::EventNotFound));
+
+    if event.status == EventStatus::Cancelled {
+        panic_with_error!(env, ContractError::EventCancelled);
+    }
 
     if event.sold >= event.capacity {
         panic_with_error!(env, ContractError::InvalidAmount); // Should use a proper error, but let's stick to existing ones for now
@@ -68,9 +73,37 @@ pub fn purchase_ticket(env: &Env, event_id: &u64, buyer: &Address) {
     env.storage().persistent().set(&DataKey::Event(*event_id), &event);
 }
 
+pub fn cancel_event(env: &Env, merchant_addr: &Address, event_id: &u64) {
+    merchant_addr.require_auth();
+
+    let mut event: Event = env
+        .storage()
+        .persistent()
+        .get(&DataKey::Event(*event_id))
+        .unwrap_or_else(|| panic_with_error!(env, ContractError::EventNotFound));
+
+    let merchant_id = crate::components::merchant::get_merchant_id(env, merchant_addr);
+    if event.merchant_id != merchant_id {
+        panic_with_error!(env, ContractError::NotAuthorized);
+    }
+
+    if event.status == EventStatus::Cancelled {
+        panic_with_error!(env, ContractError::EventAlreadyCancelled);
+    }
+
+    event.status = EventStatus::Cancelled;
+    env.storage().persistent().set(&DataKey::Event(*event_id), &event);
+    events::publish_event_cancelled_event(
+        env,
+        *event_id,
+        merchant_addr.clone(),
+        env.ledger().timestamp(),
+    );
+}
+
 pub fn get_event(env: &Env, event_id: &u64) -> Event {
     env.storage()
         .persistent()
         .get(&DataKey::Event(*event_id))
-        .unwrap()
+        .unwrap_or_else(|| panic_with_error!(env, ContractError::EventNotFound))
 }

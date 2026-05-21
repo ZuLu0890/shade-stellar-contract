@@ -285,6 +285,15 @@ pub struct Event {
     pub capacity: u32,
     pub sold: u32,
     pub date: u64,
+    pub status: EventStatus,
+}
+
+#[contracttype]
+#[derive(Copy, Clone, Debug, Eq, PartialEq)]
+#[repr(u32)]
+pub enum EventStatus {
+    Active = 0,
+    Cancelled = 1,
 }
 
 #[contracttype]

@@ -596,6 +596,27 @@ pub fn publish_invoice_amended_event(
 }
 
 #[contractevent]
+pub struct EventCancelledEvent {
+    pub event_id: u64,
+    pub merchant: Address,
+    pub timestamp: u64,
+}
+
+pub fn publish_event_cancelled_event(
+    env: &Env,
+    event_id: u64,
+    merchant: Address,
+    timestamp: u64,
+) {
+    EventCancelledEvent {
+        event_id,
+        merchant,
+        timestamp,
+    }
+    .publish(env);
+}
+
+#[contractevent]
 pub struct NonceInvalidatedEvent {
     pub merchant: Address,
     pub nonce: BytesN<32>,

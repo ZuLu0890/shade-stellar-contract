@@ -1,6 +1,7 @@
 #![cfg(test)]
 
 use crate::shade::{Shade, ShadeClient};
+use crate::types::EventStatus;
 use soroban_sdk::testutils::{Address as _};
 use soroban_sdk::{Address, Env, String};
 
@@ -41,6 +42,7 @@ fn test_event_creation_and_purchase() {
     assert_eq!(event.name, String::from_str(&env, "Concert"));
     assert_eq!(event.capacity, 2);
     assert_eq!(event.sold, 0);
+    assert_eq!(event.status, EventStatus::Active);
 
     let buyer1 = Address::generate(&env);
     client.purchase_ticket(&event_id, &buyer1);
@@ -53,6 +55,77 @@ fn test_event_creation_and_purchase() {
     
     let event = client.get_event(&event_id);
     assert_eq!(event.sold, 2);
+}
+
+#[test]
+fn test_organizer_can_cancel_event() {
+    let (env, client, _shade_id, admin) = setup_test();
+    let token = create_test_token(&env);
+    client.add_accepted_token(&admin, &token);
+
+    let merchant = Address::generate(&env);
+    client.register_merchant(&merchant);
+
+    let event_id = client.create_event(
+        &merchant,
+        &String::from_str(&env, "Cancelled Show"),
+        &100,
+        &token,
+        &2,
+    );
+
+    client.cancel_event(&merchant, &event_id);
+
+    let event = client.get_event(&event_id);
+    assert_eq!(event.status, EventStatus::Cancelled);
+    assert_eq!(event.sold, 0);
+}
+
+#[test]
+#[should_panic]
+fn test_cancelled_event_halts_sales() {
+    let (env, client, _shade_id, admin) = setup_test();
+    let token = create_test_token(&env);
+    client.add_accepted_token(&admin, &token);
+
+    let merchant = Address::generate(&env);
+    client.register_merchant(&merchant);
+
+    let event_id = client.create_event(
+        &merchant,
+        &String::from_str(&env, "Cancelled Show"),
+        &100,
+        &token,
+        &2,
+    );
+
+    client.cancel_event(&merchant, &event_id);
+
+    let buyer = Address::generate(&env);
+    client.purchase_ticket(&event_id, &buyer);
+}
+
+#[test]
+#[should_panic]
+fn test_only_event_organizer_can_cancel_event() {
+    let (env, client, _shade_id, admin) = setup_test();
+    let token = create_test_token(&env);
+    client.add_accepted_token(&admin, &token);
+
+    let merchant = Address::generate(&env);
+    let other_merchant = Address::generate(&env);
+    client.register_merchant(&merchant);
+    client.register_merchant(&other_merchant);
+
+    let event_id = client.create_event(
+        &merchant,
+        &String::from_str(&env, "Private Show"),
+        &100,
+        &token,
+        &2,
+    );
+
+    client.cancel_event(&other_merchant, &event_id);
 }
 
 #[test]

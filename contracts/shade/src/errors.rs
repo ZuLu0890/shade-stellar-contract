@@ -44,4 +44,7 @@ pub enum ContractError {
     NoPendingFeeUpdate = 43,
     InvalidSwapPath = 44,
     InvalidSlippage = 45,
+    EventNotFound = 46,
+    EventCancelled = 47,
+    EventAlreadyCancelled = 48,
 }
